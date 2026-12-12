@@ -301,12 +301,13 @@ function openGsModal() {
   document.getElementById('gs-modal').style.display = 'flex';
 }
 function closeGsModal() { document.getElementById('gs-modal').style.display = 'none'; }
+
 async function saveGsUrl(pushNow) {
   const val = document.getElementById('gs-url-input').value.trim();
   const msg = document.getElementById('gs-test-msg');
   if (!val) { msg.innerText = '⚠️ Vui lòng dán đường link Google Apps Script vào ô trên!'; return; }
-  if (!val.startsWith('https://google.com') || !val.endsWith('/exec')) {
-    msg.innerText = '⚠️ Link chưa đúng định dạng! Phải bắt đầu bằng https://google.com... và kết thúc bằng /exec';
+  if (!val.includes('https://google.com') || !val.endsWith('/exec')) {
+    msg.innerText = '⚠️ Link phải chứa https://google.com và kết thúc bằng /exec';
     return;
   }
   appData.cloudUrl = val;
@@ -324,6 +325,10 @@ async function saveGsUrl(pushNow) {
     closeGsModal();
   }
 }
+
+
+
+
 function clearGsUrl() {
   if (!confirm('Xóa đường link Google Sheet lưu trên máy này?')) return;
   appData.cloudUrl = '';
