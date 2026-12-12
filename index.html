@@ -268,7 +268,10 @@ const STEPS = [
   { name: 'Thủ thuật 2 (20p)', sec: 1200, col: '#2563eb' }, { name: 'Kết thúc thủ thuật', sec: 0, col: '#9333ea' },
   { name: 'Nghỉ dọn máy (1p)', sec: 60, col: '#ea580c' }, { name: 'Sẵn sàng nhận BN mới', sec: 0, col: '#0d9488' }
 ];
-let appData = JSON.parse(localStorage.getItem('phcn24_max')) || {
+
+
+
+const DEFAULT_DATA = {
   pin: '1234', dark: true, cloud: true, cloudUrl: DEFAULT_GS_URL, bg: '', lastSync: '',
   ktvs: ['KTV VŨ', 'KTV THẢO', 'KTV ANH', 'KTV HƯNG'],
   mays: ['ĐIỆN XUNG 1', 'SÓNG NGẮN', 'HỒNG NGOẠI 1', 'SIÊU ÂM 1', 'TẬP XE ĐẠP 1', 'KÉO GIÃN CS CỔ - LƯNG 1'],
@@ -277,6 +280,20 @@ let appData = JSON.parse(localStorage.getItem('phcn24_max')) || {
   notes: ['Chườm ấm 15p trước khi tập', 'Tránh mang vác nặng, cúi gập lưng'],
   dispatches: [], records: [], customRevisits: [], timers: []
 };
+function normalizeData(raw) {
+  const d = Object.assign({}, DEFAULT_DATA, raw || {});
+  ['ktvs', 'mays', 'tts', 'bts', 'notes', 'dispatches', 'records', 'customRevisits', 'timers'].forEach(k => {
+    if (!Array.isArray(d[k])) d[k] = DEFAULT_DATA[k];
+  });
+  const cleanPin = String(d.pin ?? '1234').trim();
+  d.pin = /^\d{4}$/.test(cleanPin) ? cleanPin : '1234';
+  return d;
+}
+let appData = normalizeData(JSON.parse(localStorage.getItem('phcn24_max')));
+
+
+
+
 let tempXray = '', tempBtImg = '', schedView = 'week', tvMode = 'timer', tvZoom = 1;
 function escHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -396,9 +413,13 @@ async function cloudSync(mode, silent = false) {
       const res = await fetch(url);
       const json = await res.json();
       if (json.status === 'ok' && json.data) {
-        const parsed = JSON.parse(json.data);
+
+        const parsed = normalizeData(JSON.parse(json.data));
         parsed.cloudUrl = url;
         appData = parsed;
+
+
+
         save();
         updateGsButtonUI();
         setStatus('✅ Đã tải dữ liệu mới nhất từ Google Sheet');
@@ -418,11 +439,25 @@ function refreshApp() {
   if (appData.cloud && getGsUrl()) cloudSync('pull', true);
   else setStatus('Đã làm mới giao diện lúc ' + new Date().toLocaleTimeString('vi-VN'));
 }
+
+
+
+function getValidPin() {
+  const p = String(appData.pin ?? '1234').trim();
+  return /^\d{4}$/.test(p) ? p : '1234';
+}
 function changePin() {
-  if (prompt('Nhập mã PIN hiện tại:') !== appData.pin) return alert('PIN hiện tại không đúng!');
+  const cur = prompt('Nhập mã PIN hiện tại:');
+  if (cur === null) return;
+  if (String(cur).trim() !== getValidPin()) return alert('PIN hiện tại không đúng!');
   const np = prompt('Nhập mã PIN mới (đúng 4 chữ số):');
-  if (np && /^\d{4}$/.test(np)) { appData.pin = np; save(true); alert('✅ Đã đổi và lưu mã PIN mới thành công!'); }
-  else alert('PIN phải gồm đúng 4 chữ số!');
+  if (np === null) return;
+  const cleanNp = String(np).trim();
+  if (/^\d{4}$/.test(cleanNp)) {
+    appData.pin = cleanNp;
+    save(true);
+    alert('✅ Đã đổi và lưu mã PIN mới thành công!');
+  } else alert('PIN phải gồm đúng 4 chữ số!');
 }
 function setBgImage(e) {
   const f = e.target.files[0];
@@ -430,11 +465,30 @@ function setBgImage(e) {
   compressImg(f, 1280, url => { appData.bg = url; document.body.style.backgroundImage = `url(${url})`; save(); });
 }
 function toggleDark() { appData.dark = !appData.dark; document.body.classList.toggle('dark', appData.dark); save(); }
-function lockApp() { sessionStorage.removeItem('ok'); document.getElementById('pin-screen').style.display = 'flex'; }
-function unlockApp() {
-  if (document.getElementById('pin-inp').value === appData.pin) { sessionStorage.setItem('ok', '1'); document.getElementById('pin-screen').style.display = 'none'; document.getElementById('pin-inp').value = ''; }
-  else alert('Sai mã PIN!');
+function lockApp() {
+  sessionStorage.removeItem('ok');
+  document.getElementById('pin-screen').style.display = 'flex';
+  setTimeout(() => document.getElementById('pin-inp').focus(), 100);
 }
+function unlockApp() {
+  const inp = String(document.getElementById('pin-inp').value || '').trim();
+  if (inp === getValidPin()) {
+    sessionStorage.setItem('ok', '1');
+    document.getElementById('pin-screen').style.display = 'none';
+    document.getElementById('pin-inp').value = '';
+  } else {
+    alert('Sai mã PIN! (Mặc định là 1234)');
+    document.getElementById('pin-inp').value = '';
+    document.getElementById('pin-inp').focus();
+  }
+}
+document.getElementById('pin-inp').addEventListener('keydown', e => {
+  if (e.key === 'Enter') unlockApp();
+});
+
+
+
+
 function readBtImg(e) {
   const f = e.target.files[0]; if (!f) return;
   compressImg(f, 700, url => {
@@ -930,7 +984,12 @@ async function importSync(e) {
     const { s, i, c } = JSON.parse(await file.text());
     const key = await getKey(pass, new Uint8Array(s));
     const dec = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(i) }, key, new Uint8Array(c));
-    appData = JSON.parse(new TextDecoder().decode(dec)); save(true); alert('Khôi phục dữ liệu thành công!');
+
+
+    appData = normalizeData(JSON.parse(new TextDecoder().decode(dec))); save(true); alert('Khôi phục dữ liệu thành công!');
+
+
+
   } catch { alert('Sai mật khẩu hoặc tệp lỗi!'); }
 }
 window.onload = () => {
