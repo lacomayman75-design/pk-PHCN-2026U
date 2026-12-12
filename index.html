@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PHCN 24 Max - Quản Lý & Điều Phối</title>
+<style>
+:root{--bg:#f1f5f9;--card:rgba(255,255,255,.95);--panel:rgba(248,250,252,.95);--txt:#1e293b;--sub:#64748b;--bd:#cbd5e1;--acc:#0d9488}
+body.dark{--bg:#0b1120;--card:rgba(17,24,39,.94);--panel:rgba(30,41,59,.94);--txt:#f1f5f9;--sub:#94a3b8;--bd:#334155;--acc:#2dd4bf}
+*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}
+body{margin:0;background:var(--bg);color:var(--txt);background-size:cover;background-position:center;background-attachment:fixed;min-height:100vh;display:flex;flex-direction:column}
+.topbar{background:#0f766e;color:#fff;padding:9px 14px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:6px}
+.btn{border:none;padding:6px 10px;border-radius:6px;cursor:pointer;font-weight:600;font-size:12px;color:#fff;transition:.15s}
+.btn:hover{opacity:.85}.b-red{background:#be123c}.b-org{background:#ea580c}.b-teal{background:#0d9488}
+.b-green{background:#16a34a}.b-blue{background:#2563eb}.b-gray{background:#475569}.b-yel{background:#eab308;color:#000}
+footer{margin-top:auto;text-align:center;padding:12px;font-size:12px;color:var(--sub);border-top:1px solid var(--bd);background:var(--card)}
+@media print{.no-print{display:none!important}body{background:#fff!important;color:#000!important}}
+.tabs{background:#0d9488;padding:6px 14px;display:flex;gap:6px;overflow-x:auto}
+.tab{background:rgba(255,255,255,.15);color:#fff;border:none;padding:7px 13px;border-radius:6px;cursor:pointer;font-weight:600;font-size:13px;white-space:nowrap}
+.tab.active{background:var(--card);color:var(--acc)}
+.wrap{padding:14px;max-width:1440px;width:100%;margin:0 auto}
+.panel{display:none}.panel.active{display:block}
+.box{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:14px;margin-bottom:14px}
+.grid2{display:grid;grid-template-columns:360px 1fr;gap:14px}
+.week-grid{display:grid;grid-template-columns:repeat(5,minmax(190px,1fr));gap:10px;overflow-x:auto}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+input,select,textarea{width:100%;padding:7px 9px;border:1px solid var(--bd);background:var(--panel);color:var(--txt);border-radius:6px;font-size:13px;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:8px;border:1px solid var(--bd);vertical-align:top;text-align:left}
+th{background:var(--panel);color:var(--acc)}
+.chip{display:inline-block;padding:3px 8px;background:var(--panel);border:1px solid var(--bd);border-radius:12px;font-size:11px;margin:3px 3px 0 0;cursor:pointer}
+.slot-item{background:var(--panel);border-left:3px solid var(--acc);padding:7px;border-radius:6px;margin-bottom:6px;line-height:1.4}
+.wk-card{background:#0f3d3e;color:#e2e8f0;border-left:3px solid #2dd4bf;padding:8px;border-radius:6px;margin-bottom:8px;font-size:11px;line-height:1.35}
+.overlay{position:fixed;inset:0;background:#0f172a;color:#fff;z-index:999;display:none;flex-direction:column;padding:16px;overflow:auto}
+</style>
+</head>
+<body class="dark">
+<div class="topbar no-print">
+  <div><b>PHÒNG KHÁM PHỤC HỒI CHỨC NĂNG</b><br><small id="cloud-status">Sẵn sàng</small></div>
+  <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center">
+    <input type="date" id="filter-date" style="width:auto;margin:0;padding:4px 7px" onchange="syncDate(this.value)">
+    <button class="btn b-org" onclick="openTV()">📺 Trình chiếu TV</button>
+    <button class="btn b-teal" id="btn-cloud" onclick="toggleCloud()">Cloud: Bật</button>
+    <button class="btn b-green" onclick="cloudSync('push')">☁️ Đẩy lên Cloud</button>
+    <button class="btn b-blue" onclick="cloudSync('pull')">⬇️ Tải Cloud</button>
+    <button class="btn b-blue" onclick="exportSync()">Xuất Sync</button>
+    <button class="btn b-org" onclick="document.getElementById('imp-file').click()">Nhập Sync</button>
+    <button class="btn b-gray" onclick="refreshApp()">🔄 Làm mới</button>
+    <button class="btn b-yel" onclick="switchTab(5)">🔔 Tái Khám (<span id="badge-revisit">0</span>)</button>
+    <button class="btn b-teal" onclick="window.print()">🖨️ PDF</button>
+    <button class="btn b-green" onclick="exportDailyExcel()">📥 Excel</button>
+    <button class="btn b-teal" onclick="document.getElementById('bg-file').click()">🖼️ Nền</button>
+    <button class="btn b-gray" onclick="toggleDark()">🌗 Đen/Trắng</button>
+    <button class="btn b-red" onclick="lockApp()">Khóa PIN</button>
+    <button class="btn b-yel" onclick="changePin()">🔑 Đổi PIN</button>
+    <input type="file" id="imp-file" hidden accept=".enc,.json" onchange="importSync(event)">
+    <input type="file" id="bg-file" hidden accept="image/*" onchange="setBgImage(event)">
+  </div>
+</div>
+<div class="tabs no-print">
+  <button class="tab active" onclick="switchTab(0,this)">1. Điều Phối KTV/Máy</button>
+  <button class="tab" onclick="switchTab(1,this)">2. Lịch Ngày & Lịch Tuần</button>
+  <button class="tab" onclick="switchTab(2,this)">3. Hồ Sơ BN & X-Quang</button>
+  <button class="tab" onclick="switchTab(3,this)">4. Đếm Giờ Ca Tập (20-5-20)</button>
+  <button class="tab" onclick="switchTab(4,this)">5. Thiết Kế BT & Danh Mục</button>
+  <button class="tab" onclick="switchTab(5,this)">6. 🔔 Nhắc Tái Khám</button>
+</div>
+<div class="wrap">
+  <div id="top-conflict-banner" class="box no-print" style="display:none;border-left:5px solid #ef4444;background:#7f1d1d;color:#fecaca;font-weight:600"></div>
+  <div id="remind-banner" class="box no-print" style="display:none;border-left:5px solid #ef4444;background:rgba(239,68,68,.15)"></div>
+
+  <div class="panel active" id="tab-0">
+    <div id="ktv-cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-bottom:12px" class="no-print">
+      <div class="box" style="margin:0"><b style="color:var(--acc);font-size:12px">TỶ LỆ % LƯỢT LÀM CỦA KTV</b><div id="chart-ktv" style="margin-top:8px"></div></div>
+      <div class="box" style="margin:0"><b style="color:var(--acc);font-size:12px">SỐ LƯỢT SỬ DỤNG MÁY THỦ THUẬT</b><div id="chart-may" style="margin-top:8px;max-height:190px;overflow:auto"></div></div>
+    </div>
+    <div class="grid2">
+      <div class="box no-print">
+        <input type="hidden" id="edit-id">
+        <div id="conflict-box" style="display:none;background:#7f1d1d;color:#fecaca;border:1px solid #ef4444;padding:8px;border-radius:6px;font-size:12px;margin-bottom:8px"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div><small>Ca điều trị</small><select id="dp-ca"><option>Ca 1</option><option>Ca 2</option><option>Ca 3</option><option>Ca 4</option><option>Ca 5</option></select></div>
+          <div><small>Giờ bắt đầu *</small><input type="time" id="dp-gio" value="08:00" onchange="checkConflict()"></div>
+        </div>
+        <div style="margin-top:6px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <small>Tên bệnh nhân *</small>
+            <button type="button" class="btn b-blue" style="padding:2px 7px;font-size:11px" onclick="autoFillFromRecord()">⚡ Điền từ Hồ sơ</button>
+          </div>
+          <input id="dp-ten" list="dl-patients" placeholder="Chọn hoặc nhập tên..." oninput="autoFillFromRecord()">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 2fr;gap:8px;margin-top:6px">
+          <div><small>Năm sinh</small><input id="dp-ns" placeholder="1985"></div>
+          <div><small>Chẩn đoán / ICD</small><input id="dp-icd" placeholder="M54.3"></div>
+        </div>
+        <div style="margin-top:6px"><small>KTV phụ trách trọn ca</small><select id="dp-ktv" onchange="autoNextTime();checkConflict()"></select></div>
+        <div style="margin-top:8px;border-top:1px solid var(--bd);padding-top:6px">
+          <small style="color:var(--acc);font-weight:700">THỦ THUẬT 1 (20p) + NGHỈ (5p)</small>
+          <input id="dp-tt1" placeholder="Tên thủ thuật 1" oninput="checkConflict()"><select id="dp-may1" onchange="checkConflict()"></select>
+        </div>
+        <div style="margin-top:8px;border-top:1px solid var(--bd);padding-top:6px">
+          <small style="color:var(--acc);font-weight:700">THỦ THUẬT 2 (20p) + NGHỈ (1p)</small>
+          <input id="dp-tt2" placeholder="Tên thủ thuật 2 (Tùy chọn)" oninput="checkConflict()"><select id="dp-may2" onchange="checkConflict()"></select>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px">
+          <button class="btn b-teal" style="flex:1;padding:8px" onclick="saveDispatch()">💾 Lưu Điều Phối</button>
+          <button class="btn b-gray" onclick="resetForm()">Hủy</button>
+        </div>
+      </div>
+      <div class="box" style="overflow-x:auto"><div id="matrix-table"></div></div>
+    </div>
+  </div>
+  <div class="panel" id="tab-1">
+    <div class="box">
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px" class="no-print">
+        <div style="display:flex;gap:6px">
+          <button class="btn b-gray" id="btn-view-day" onclick="setSchedView('day')">Lịch Ngày</button>
+          <button class="btn b-teal" id="btn-view-week" onclick="setSchedView('week')">Lịch Tuần</button>
+        </div>
+        <div style="display:flex;gap:6px">
+          <button class="btn b-teal" onclick="openNewPatient()">+ Tiếp nhận BN</button>
+          <button class="btn b-gray" onclick="window.print()">🖨️ In DS</button>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px" class="no-print">
+        <input id="sched-search" placeholder="Tìm mã, tên, chẩn đoán..." style="flex:1;min-width:200px;margin:0" oninput="renderSchedule()">
+        <input type="date" id="sched-date" style="width:auto;margin:0" onchange="syncDate(this.value)">
+        <button class="btn b-teal" onclick="syncDate(toLocalISO(new Date()))">Hôm nay</button>
+        <button class="btn b-gray" onclick="document.getElementById('sched-search').value='';renderSchedule()">Tất cả BN</button>
+      </div>
+      <div style="background:#0f172a;color:#fff;padding:8px 12px;border-radius:8px;display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <b id="week-range-title">Tuần làm việc: ...</b>
+        <div style="display:flex;gap:6px" class="no-print">
+          <button class="btn b-gray" onclick="shiftWeek(-7)">◄ Trước</button>
+          <button class="btn b-teal" onclick="syncDate(toLocalISO(new Date()))">Tuần này</button>
+          <button class="btn b-gray" onclick="shiftWeek(7)">Sau ►</button>
+        </div>
+      </div>
+      <div id="schedule-container"></div>
+    </div>
+  </div>
+  <div class="panel" id="tab-2">
+    <div class="grid2">
+      <div class="box">
+        <input type="hidden" id="hs-edit-id">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <b style="color:var(--acc)" id="hs-form-title">Hồ sơ Bệnh án & Chỉ định</b>
+          <button class="btn b-yel" onclick="switchTab(4)">Sửa Chỉ định / Note</button>
+        </div>
+        <div style="display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-top:8px">
+          <div><small>Họ và Tên *</small><input id="hs-ten" placeholder="Nguyễn Văn A"></div>
+          <div><small>Tuổi / NS *</small><input id="hs-tuoi" placeholder="1975"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+          <div><small>Giới tính</small><select id="hs-gt"><option>Nam</option><option>Nữ</option></select></div>
+          <div><small>Số điện thoại</small><input id="hs-sdt" placeholder="090..."></div>
+        </div>
+        <div style="margin-top:6px"><small>Chẩn đoán y khoa *</small><input id="hs-cd" placeholder="VD: ĐAU LƯNG, TVĐĐ, THCS TL"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+          <div><small>Ngày bắt đầu *</small><input type="date" id="hs-start" onchange="calcRevisitPreview()"></div>
+          <div><small>Số ngày tập *</small><input type="number" id="hs-days" value="14" min="1" onchange="calcRevisitPreview()"></div>
+        </div>
+        <div style="margin-top:6px"><small>Chỉ định thủ thuật PHCN:</small><input id="hs-tt"><div id="tags-tt"></div></div>
+        <div style="margin-top:6px"><small>Chỉ định bài tập PHCN:</small><input id="hs-bt"><div id="tags-bt"></div></div>
+        <div style="margin-top:6px"><small>Note ghim dặn dò nhanh:</small><textarea id="hs-note" rows="2"></textarea><div id="tags-note"></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px">
+          <div><small>Ngày tái khám (Tùy chọn)</small><input type="date" id="hs-revisit"></div>
+          <div><small>Ảnh X-Quang</small><input type="file" id="hs-img" accept="image/*" onchange="readXray(event)"></div>
+        </div>
+        <div id="hs-xray-preview" style="margin-top:6px"></div>
+        <div style="display:flex;gap:6px;margin-top:10px">
+          <button class="btn b-teal" style="flex:1;padding:9px" onclick="saveRecord()">💾 Lưu Hồ Sơ</button>
+          <button class="btn b-gray" style="padding:9px 14px" onclick="resetRecordForm()">Mới</button>
+        </div>
+      </div>
+      <div class="box">
+        <input id="search-hs" placeholder="Lọc tên / mã số..." style="margin-bottom:10px" oninput="renderRecords()">
+        <div id="list-records" style="max-height:650px;overflow:auto"></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel" id="tab-3">
+    <div class="box">
+      <h4 style="margin:0 0 10px;color:var(--acc)">⏱️ Đếm Giờ Ca Tập (20p TT1 → 5p Nghỉ → 20p TT2 → Kết thúc → 1p Dọn máy)</h4>
+      <table><thead><tr><th>Bệnh nhân</th><th>KTV</th><th>Thủ thuật & Máy</th><th>Giai đoạn & Đếm ngược</th><th>Điều khiển</th></tr></thead><tbody id="tb-timers"></tbody></table>
+    </div>
+  </div>
+  <div class="panel" id="tab-4">
+    <div class="grid2">
+      <div class="box">
+        <input type="hidden" id="bt-edit-idx" value="-1">
+        <b style="color:var(--acc)" id="bt-form-title">🏋️ Thiết Kế Bài Tập Tại Nhà (Kỹ thuật & Ảnh)</b>
+        <div style="margin-top:8px"><small>Tên bài tập *</small><input id="bt-name"></div>
+        <div style="margin-top:8px"><small>Kỹ thuật tập *</small><textarea id="bt-tech" rows="3"></textarea></div>
+        <div style="margin-top:8px"><small>Ảnh minh họa:</small><input type="file" id="bt-img-inp" accept="image/*" onchange="readBtImg(event)"><div id="bt-img-prev" style="margin-top:6px"></div></div>
+        <div style="display:flex;gap:6px;margin-top:10px"><button class="btn b-blue" style="flex:1;padding:8px" onclick="saveBtDesign()">💾 Lưu Bài Tập</button><button class="btn b-gray" onclick="resetBtForm()">Hủy</button></div>
+      </div>
+      <div class="box"><b style="color:var(--acc)">📚 Thư Viện Bài Tập Tại Nhà</b><div id="list-bt-designs" style="margin-top:10px;max-height:360px;overflow:auto"></div></div>
+    </div>
+    <div class="box">
+      <b style="color:var(--acc)">⚙️ Quản Lý: Thủ Thuật, Note, KTV & Máy</b>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-top:10px">
+        <div><b>1. Thủ thuật</b><div style="display:flex;gap:4px;margin:6px 0"><input id="in-tt"><button class="btn b-teal" onclick="addCfg('tts','in-tt')">+</button></div><div id="cfg-tts"></div></div>
+        <div><b>2. Note dặn dò</b><div style="display:flex;gap:4px;margin:6px 0"><input id="in-nt"><button class="btn b-org" onclick="addCfg('notes','in-nt')">+</button></div><div id="cfg-notes"></div></div>
+        <div><b>3. KTV</b><div style="display:flex;gap:4px;margin:6px 0"><input id="in-ktv"><button class="btn b-green" onclick="addCfg('ktvs','in-ktv')">+</button></div><div id="cfg-ktvs"></div></div>
+        <div><b>4. Máy</b><div style="display:flex;gap:4px;margin:6px 0"><input id="in-may"><button class="btn b-gray" onclick="addCfg('mays','in-may')">+</button></div><div id="cfg-mays"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="panel" id="tab-5">
+    <div class="box">
+      <h4 style="margin:0 0 10px;color:var(--acc)">📅 Đặt Lịch Tái Khám Độc Lập</h4>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px">
+        <input id="rv-ten" list="dl-patients" placeholder="Tên bệnh nhân *"><input id="rv-sdt" placeholder="SĐT"><input type="date" id="rv-ngay"><input id="rv-note" placeholder="Nội dung hẹn...">
+        <button class="btn b-teal" onclick="addCustomRevisit()">+ Thêm Lịch</button>
+      </div>
+    </div>
+    <div class="box">
+      <h4 style="margin:0 0 10px;color:var(--acc)">🔔 Danh Sách Nhắc Tái Khám (Sắp Đến & Trễ Ngày)</h4>
+      <table><thead><tr><th>Bệnh Nhân</th><th>SĐT</th><th>Nguồn</th><th>Ngày Tái Khám</th><th>Trạng Thái</th><th>Thao Tác</th></tr></thead><tbody id="tb-revisit-all"></tbody></table>
+    </div>
+  </div>
+</div>
+<datalist id="dl-patients"></datalist>
+
+<footer>Lưu hành nội bộ. Bản quyền thuộc BSHien</footer>
+<div class="overlay" id="tv-screen">
+  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;border-bottom:1px solid #334155;padding-bottom:10px;gap:8px">
+    <h3 style="margin:0;color:#2dd4bf">📺 BẢNG CHIẾU TV PHÒNG PHCN</h3>
+    <div style="display:flex;gap:8px">
+      <button class="btn b-teal" onclick="setTVMode('timer')">⏱️ Đếm Giờ Ca</button>
+      <button class="btn b-blue" onclick="setTVMode('week')">📅 Lịch Tuần (T2-T6)</button>
+      <button class="btn b-gray" onclick="zoomTV(-0.1)">-</button>
+      <button class="btn b-gray" onclick="zoomTV(0.1)">+</button>
+      <button class="btn b-red" onclick="closeTV()">✖ Đóng</button>
+    </div>
+  </div>
+  <div id="tv-content" style="margin-top:12px;transform-origin:top center"></div>
+</div>
+<div class="overlay" id="pin-screen" style="justify-content:center;align-items:center">
+  <div style="background:#1e293b;padding:24px;border-radius:12px;text-align:center;width:300px">
+    <h3>🔒 KHÓA BẢO MẬT PIN</h3>
+    <input type="password" id="pin-inp" maxlength="4" placeholder="Nhập PIN (1234)" style="text-align:center;font-size:18px;letter-spacing:6px;margin-bottom:12px">
+    <button class="btn b-teal" style="width:100%;padding:10px" onclick="unlockApp()">Mở khóa</button>
+  </div>
+</div>
+<script>
+const STEPS = [
+  { name: 'Thủ thuật 1 (20p)', sec: 1200, col: '#16a34a' }, { name: 'Nghỉ giữa (5p)', sec: 300, col: '#eab308' },
+  { name: 'Thủ thuật 2 (20p)', sec: 1200, col: '#2563eb' }, { name: 'Kết thúc thủ thuật', sec: 0, col: '#9333ea' },
+  { name: 'Nghỉ dọn máy (1p)', sec: 60, col: '#ea580c' }, { name: 'Sẵn sàng nhận BN mới', sec: 0, col: '#0d9488' }
+];
+let appData = JSON.parse(localStorage.getItem('phcn24_max')) || {
+  pin: '1234', dark: true, cloud: true, bg: '', lastSync: '',
+  ktvs: ['KTV VŨ', 'KTV THẢO', 'KTV ANH', 'KTV HƯNG'],
+  mays: ['ĐIỆN XUNG 1', 'SÓNG NGẮN', 'HỒNG NGOẠI 1', 'SIÊU ÂM 1', 'TẬP XE ĐẠP 1', 'KÉO GIÃN CS CỔ - LƯNG 1'],
+  tts: ['Điện xung giảm đau', 'Siêu âm điều trị', 'Sóng ngắn trị liệu', 'Kéo giãn cột sống'],
+  bts: [{ name: 'Tập vận động khớp vai', tech: 'Đưa tay lên cao từ từ, giữ 10s, lặp 10 lần.', img: '' }],
+  notes: ['Chườm ấm 15p trước khi tập', 'Tránh mang vác nặng, cúi gập lưng'],
+  dispatches: [], records: [], customRevisits: [], timers: []
+};
+let tempXray = '', tempBtImg = '', schedView = 'week', tvMode = 'timer', tvZoom = 1;
+
+function escHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+function escJs(s) {
+  return String(s ?? '').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n');
+}
+function save(autoPush = false) {
+  try {
+    localStorage.setItem('phcn24_max', JSON.stringify(appData));
+    if (autoPush && appData.cloud && typeof google !== 'undefined' && google.script) cloudSync('push', true);
+  } catch (e) {
+    alert('⚠️ Bộ nhớ trình duyệt đầy! Hãy xóa bớt ảnh hoặc bấm Xuất Sync để sao lưu.');
+  }
+  renderAll();
+}
+function compressImg(file, maxW, cb) {
+  const r = new FileReader();
+  r.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const sc = Math.min(1, maxW / img.width), cv = document.createElement('canvas');
+      cv.width = img.width * sc; cv.height = img.height * sc;
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      cb(cv.toDataURL('image/jpeg', 0.7));
+    };
+    img.src = ev.target.result;
+  };
+  r.readAsDataURL(file);
+}
+function setStatus(txt) { document.getElementById('cloud-status').innerText = txt; }
+function toggleCloud() {
+  appData.cloud = !appData.cloud;
+  document.getElementById('btn-cloud').innerText = 'Cloud: ' + (appData.cloud ? 'Bật' : 'Tắt');
+  setStatus(appData.cloud ? 'Cloud: Đã bật sẵn sàng' : 'Cloud: Đang tắt (Chạy Offline)');
+  save();
+}
+function cloudSync(mode, silent = false) {
+  if (!appData.cloud) return !silent && alert('Chế độ Cloud đang Tắt! Hãy bấm "Cloud: Bật" trước.');
+  if (typeof google === 'undefined' || !google.script) {
+    setStatus('Offline cục bộ (Dùng Xuất/Nhập Sync)');
+    return !silent && alert('Bạn đang chạy file Offline trên máy tính.\nĐể đẩy lên Cloud, hãy mở ứng dụng qua link Google Apps Script hoặc dùng nút "Xuất Sync"!');
+  }
+  setStatus(mode === 'push' ? '⏳ Đang đẩy dữ liệu lên Cloud...' : '⏳ Đang tải dữ liệu từ Cloud...');
+  if (mode === 'push') {
+    google.script.run
+      .withSuccessHandler(() => {
+        appData.lastSync = new Date().toLocaleTimeString('vi-VN');
+        localStorage.setItem('phcn24_max', JSON.stringify(appData));
+        setStatus(`✅ Đã đẩy lên Cloud lúc ${appData.lastSync}`);
+        if (!silent) alert('✅ Đã đẩy toàn bộ dữ liệu lên Cloud thành công!');
+      })
+      .withFailureHandler(err => { setStatus('❌ Lỗi đẩy Cloud'); if (!silent) alert('Lỗi Cloud: ' + err); })
+      .saveDataToSheet(JSON.stringify(appData));
+  } else {
+    google.script.run
+      .withSuccessHandler(res => {
+        if (res) { appData = JSON.parse(res); save(); setStatus('✅ Đã tải dữ liệu mới nhất từ Cloud'); if (!silent) alert('✅ Đã đồng bộ dữ liệu từ Cloud về máy!'); }
+        else if (!silent) alert('Trên Cloud chưa có dữ liệu lưu trữ.');
+      })
+      .withFailureHandler(err => { setStatus('❌ Lỗi tải Cloud'); if (!silent) alert('Lỗi tải Cloud: ' + err); })
+      .loadDataFromSheet();
+  }
+}
+function refreshApp() {
+  renderAll();
+  if (appData.cloud && typeof google !== 'undefined' && google.script) cloudSync('pull', true);
+  else setStatus('Đã làm mới giao diện lúc ' + new Date().toLocaleTimeString('vi-VN'));
+}
+function changePin() {
+  if (prompt('Nhập mã PIN hiện tại:') !== appData.pin) return alert('PIN hiện tại không đúng!');
+  const np = prompt('Nhập mã PIN mới (đúng 4 chữ số):');
+  if (np && /^\d{4}$/.test(np)) { appData.pin = np; save(true); alert('✅ Đã đổi và lưu mã PIN mới thành công!'); }
+  else alert('PIN phải gồm đúng 4 chữ số!');
+}
+function setBgImage(e) {
+  const f = e.target.files[0];
+  if (!f) { appData.bg = ''; document.body.style.backgroundImage = 'none'; return save(); }
+  compressImg(f, 1280, url => { appData.bg = url; document.body.style.backgroundImage = `url(${url})`; save(); });
+}
+function toggleDark() { appData.dark = !appData.dark; document.body.classList.toggle('dark', appData.dark); save(); }
+function lockApp() { sessionStorage.removeItem('ok'); document.getElementById('pin-screen').style.display = 'flex'; }
+function unlockApp() {
+  if (document.getElementById('pin-inp').value === appData.pin) { sessionStorage.setItem('ok', '1'); document.getElementById('pin-screen').style.display = 'none'; document.getElementById('pin-inp').value = ''; }
+  else alert('Sai mã PIN!');
+}
+function readBtImg(e) {
+  const f = e.target.files[0]; if (!f) return;
+  compressImg(f, 700, url => {
+    tempBtImg = url;
+    document.getElementById('bt-img-prev').innerHTML = `<img src="${url}" style="max-height:80px;border-radius:6px"> <button class="btn b-red" onclick="clearBtImg()">Xóa</button>`;
+  });
+}
+function clearBtImg() { tempBtImg = ''; document.getElementById('bt-img-inp').value = ''; document.getElementById('bt-img-prev').innerHTML = ''; }
+function saveBtDesign() {
+  const name = document.getElementById('bt-name').value.trim(), tech = document.getElementById('bt-tech').value.trim();
+  if (!name) return alert('Nhập tên bài tập!');
+  const idx = Number(document.getElementById('bt-edit-idx').value);
+  if (idx >= 0) appData.bts[idx] = { name, tech, img: tempBtImg };
+  else appData.bts.unshift({ name, tech, img: tempBtImg });
+  resetBtForm(); save(true);
+}
+function editBtDesign(idx) {
+  const b = appData.bts[idx]; if (!b) return;
+  document.getElementById('bt-form-title').innerText = '✏️ Sửa Bài Tập Tại Nhà';
+  document.getElementById('bt-edit-idx').value = idx;
+  document.getElementById('bt-name').value = b.name || b; document.getElementById('bt-tech').value = b.tech || '';
+  tempBtImg = b.img || '';
+  document.getElementById('bt-img-prev').innerHTML = tempBtImg ? `<img src="${tempBtImg}" style="max-height:80px;border-radius:6px"> <button class="btn b-red" onclick="clearBtImg()">Xóa</button>` : '';
+}
+function delBtDesign(idx) { if (confirm('Xóa bài tập này?')) { appData.bts.splice(idx, 1); save(true); } }
+function resetBtForm() {
+  document.getElementById('bt-form-title').innerText = '🏋️ Thiết Kế Bài Tập Tại Nhà (Kỹ thuật & Ảnh)';
+  document.getElementById('bt-edit-idx').value = -1;
+  document.getElementById('bt-name').value = ''; document.getElementById('bt-tech').value = ''; clearBtImg();
+}
+function renderBtDesigns() {
+  document.getElementById('list-bt-designs').innerHTML = appData.bts.map((b, i) => {
+    const name = b.name || b, tech = b.tech || '', img = b.img || '';
+    return `<div class="slot-item" style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b style="color:var(--acc)">${escHtml(name)}</b>
+        <div style="display:flex;gap:4px">
+          <button class="btn b-teal" style="padding:2px 6px" onclick="assignBtToRecord(${i})">+ Hồ sơ</button>
+          <button class="btn b-yel" style="padding:2px 6px" onclick="editBtDesign(${i})">Sửa</button>
+          <button class="btn b-red" style="padding:2px 6px" onclick="delBtDesign(${i})">Xóa</button>
+        </div>
+      </div>
+      ${tech ? `<div style="font-size:11px;color:var(--sub);margin-top:4px"><b>Kỹ thuật:</b> ${escHtml(tech)}</div>` : ''}
+      ${img ? `<img src="${img}" style="max-height:80px;border-radius:6px;margin-top:5px;cursor:pointer" onclick="window.open('${img}')">` : ''}
+    </div>`;
+  }).join('') || '<small>Chưa có bài tập nào</small>';
+}
+function assignBtToRecord(idx) {
+  const b = appData.bts[idx]; if (!b) return;
+  const name = b.name || b, tech = b.tech ? ` (${b.tech})` : '';
+  pickTag('hs-bt', name); if (tech) pickTag('hs-note', `${name}${tech}`); switchTab(2);
+}
+function toLocalISO(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+function parseLocal(str) { const [y, m, d] = str.split('-').map(Number); return new Date(y, m - 1, d); }
+function fmtVN(dateStr) { return dateStr ? dateStr.split('-').reverse().join('/') : ''; }
+function addDaysDate(dateStr, days) {
+  if (!dateStr) return '';
+  const d = parseLocal(dateStr); d.setDate(d.getDate() + Number(days || 0));
+  return toLocalISO(d);
+}
+function calcRevisitPreview() {
+  document.getElementById('hs-revisit').value = addDaysDate(document.getElementById('hs-start').value, document.getElementById('hs-days').value);
+}
+function readXray(e) {
+  const f = e.target.files[0]; if (!f) return;
+  compressImg(f, 800, url => {
+    tempXray = url;
+    document.getElementById('hs-xray-preview').innerHTML = `<img src="${url}" style="max-height:80px;border-radius:6px"> <button class="btn b-red" onclick="clearXray()">Xóa</button>`;
+  });
+}
+function clearXray() { tempXray = ''; document.getElementById('hs-img').value = ''; document.getElementById('hs-xray-preview').innerHTML = ''; }
+function saveRecord() {
+  const ten = document.getElementById('hs-ten').value.trim().toUpperCase(), cd = document.getElementById('hs-cd').value.trim().toUpperCase();
+  if (!ten || !cd) return alert('Nhập Họ tên và Chẩn đoán!');
+  const editId = Number(document.getElementById('hs-edit-id').value || 0);
+  const start = document.getElementById('hs-start').value || toLocalISO(new Date());
+  const days = Number(document.getElementById('hs-days').value || 14);
+  const existing = appData.records.find(x => x.id === editId);
+  const maxCode = appData.records.reduce((m, x) => Math.max(m, Number(x.code || 0)), 0);
+  const obj = {
+    id: editId || Date.now(), code: existing ? existing.code : (maxCode + 1),
+    ten, tuoi: document.getElementById('hs-tuoi').value.trim(), gt: document.getElementById('hs-gt').value,
+    sdt: document.getElementById('hs-sdt').value.trim(), cd, start, days, revisit: document.getElementById('hs-revisit').value,
+    tt: document.getElementById('hs-tt').value.trim(), bt: document.getElementById('hs-bt').value.trim(),
+    note: document.getElementById('hs-note').value.trim(), xray: tempXray
+  };
+  if (editId) { const i = appData.records.findIndex(x => x.id === editId); if (i > -1) appData.records[i] = obj; }
+  else appData.records.unshift(obj);
+  resetRecordForm(); save(true);
+}
+function editRecord(id) {
+  const r = appData.records.find(x => x.id === id); if (!r) return;
+  switchTab(2); document.getElementById('hs-form-title').innerText = `✏️ Đang sửa Hồ sơ #${r.code}`;
+  document.getElementById('hs-edit-id').value = r.id; document.getElementById('hs-ten').value = r.ten;
+  document.getElementById('hs-tuoi').value = r.tuoi || ''; document.getElementById('hs-gt').value = r.gt || 'Nam';
+  document.getElementById('hs-sdt').value = r.sdt || ''; document.getElementById('hs-cd').value = r.cd;
+  document.getElementById('hs-start').value = r.start; document.getElementById('hs-days').value = r.days;
+  document.getElementById('hs-revisit').value = r.revisit || ''; document.getElementById('hs-tt').value = r.tt || '';
+  document.getElementById('hs-bt').value = r.bt || ''; document.getElementById('hs-note').value = r.note || '';
+  tempXray = r.xray || '';
+  document.getElementById('hs-xray-preview').innerHTML = tempXray ? `<img src="${tempXray}" style="max-height:80px;border-radius:6px"> <button class="btn b-red" onclick="clearXray()">Xóa</button>` : '';
+}
+function resetRecordForm() {
+  document.getElementById('hs-form-title').innerText = 'Hồ sơ Bệnh án & Chỉ định';
+  ['hs-edit-id', 'hs-ten', 'hs-tuoi', 'hs-sdt', 'hs-cd', 'hs-tt', 'hs-bt', 'hs-note'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('hs-days').value = 14; clearXray(); calcRevisitPreview();
+}
+function delRec(id) { if (confirm('Xóa hồ sơ này?')) { appData.records = appData.records.filter(x => x.id !== id); save(true); } }
+function openNewPatient() { resetRecordForm(); switchTab(2); }
+
+function pushRecordToDispatch(id) {
+  const r = appData.records.find(x => x.id === id); if (!r) return;
+  resetForm(); document.getElementById('dp-ten').value = r.ten; document.getElementById('dp-ns').value = r.tuoi || '';
+  document.getElementById('dp-icd').value = r.cd || '';
+  if (r.tt) {
+    const tts = r.tt.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+    if (tts[0]) document.getElementById('dp-tt1').value = tts[0];
+    if (tts[1]) document.getElementById('dp-tt2').value = tts[1];
+  }
+  autoNextTime(); checkConflict(); switchTab(0);
+}
+function renderRecords() {
+  const q = (document.getElementById('search-hs').value || '').toLowerCase();
+  const list = appData.records.filter(r => r.ten.toLowerCase().includes(q) || String(r.code).includes(q) || (r.sdt||'').includes(q) || r.cd.toLowerCase().includes(q));
+  document.getElementById('list-records').innerHTML = list.map(r => `
+    <div class="slot-item" style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between"><b>#${r.code} ${escHtml(r.ten)} (${escHtml(r.tuoi)} - ${escHtml(r.gt)})</b><span style="color:var(--sub)">SĐT: ${escHtml(r.sdt)}</span></div>
+      <div style="color:#f59e0b;font-weight:600">Chẩn đoán: ${escHtml(r.cd)}</div>
+      <div style="font-size:11px;margin:3px 0">Bắt đầu: <b>${fmtVN(r.start)}</b> | Tập: <b>${r.days} ngày</b> ${r.revisit ? `| Tái khám: <b style="color:#38bdf8">${fmtVN(r.revisit)}</b>` : ''}</div>
+      ${r.tt ? `<div style="font-size:11px">• Thủ thuật: ${escHtml(r.tt)}</div>` : ''}
+      ${r.bt ? `<div style="font-size:11px;color:#2dd4bf">• Bài tập: ${escHtml(r.bt)}</div>` : ''}
+      ${r.note ? `<div style="font-size:11px;color:#eab308">• Note: ${escHtml(r.note)}</div>` : ''}
+      ${r.xray ? `<div style="margin-top:6px"><img src="${r.xray}" style="max-height:90px;border-radius:6px;cursor:pointer" onclick="window.open('${r.xray}')"></div>` : ''}
+      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:5px">
+        <button class="btn b-teal" onclick="pushRecordToDispatch(${r.id})">⚡ Điều Phối</button>
+        <button class="btn b-yel" onclick="editRecord(${r.id})">✏️ Sửa</button>
+        <button class="btn b-red" onclick="delRec(${r.id})">🗑️ Xóa</button>
+      </div>
+    </div>`).join('') || '<small>Chưa có hồ sơ nào</small>';
+}
+function getWeekDates(baseStr) {
+  const d = parseLocal(baseStr), day = d.getDay();
+  const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+  const mon = new Date(d.getFullYear(), d.getMonth(), diff);
+  return Array.from({ length: 5 }, (_, i) => toLocalISO(new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i)));
+}
+function countWorkDays(startStr, curStr) {
+  let s = parseLocal(startStr), e = parseLocal(curStr);
+  if (e < s || e.getDay() === 0 || e.getDay() === 6) return 0;
+  let cnt = 0;
+  for (let d = new Date(s); d <= e; d.setDate(d.getDate() + 1)) { if (d.getDay() !== 0 && d.getDay() !== 6) cnt++; }
+  return cnt;
+}
+function setSchedView(v) {
+  schedView = v;
+  document.getElementById('btn-view-day').className = v === 'day' ? 'btn b-teal' : 'btn b-gray';
+  document.getElementById('btn-view-week').className = v === 'week' ? 'btn b-teal' : 'btn b-gray';
+  renderSchedule();
+}
+function shiftWeek(days) { const d = parseLocal(document.getElementById('sched-date').value); d.setDate(d.getDate() + days); syncDate(toLocalISO(d)); }
+function syncDate(val) { if (!val) return; document.getElementById('filter-date').value = val; document.getElementById('sched-date').value = val; renderAll(); }
+
+function renderSchedule() {
+  const baseDate = document.getElementById('sched-date').value;
+  const q = (document.getElementById('sched-search').value || '').toLowerCase();
+  const wkDates = getWeekDates(baseDate), names = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'];
+  document.getElementById('week-range-title').innerText = `Tuần làm việc: ${fmtVN(wkDates[0]).slice(0,5)} — ${fmtVN(wkDates[4]).slice(0,5)} (T2 - T6)`;
+  const recs = appData.records.filter(r => !q || r.ten.toLowerCase().includes(q) || String(r.code).includes(q) || r.cd.toLowerCase().includes(q));
+  const getOnDate = (dStr) => recs.map(r => { const idx = countWorkDays(r.start, dStr); return (idx >= 1 && idx <= r.days) ? { ...r, curDay: idx } : null; }).filter(Boolean);
+
+  const box = document.getElementById('schedule-container');
+  if (schedView === 'week') {
+    box.innerHTML = `<div class="week-grid">` + wkDates.map((dStr, i) => {
+      const isToday = dStr === baseDate;
+      const items = getOnDate(dStr).map(p => `
+        <div class="wk-card">
+          <div style="display:flex;justify-content:space-between;color:#2dd4bf;font-weight:700"><span>#${p.code} ${escHtml(p.ten)}</span><span>(${p.curDay}/${p.days})</span></div>
+          <div style="color:#cbd5e1;margin-top:3px">${escHtml(p.cd)}</div>
+          ${p.bt ? `<div style="color:#fde047;margin-top:2px">BT: ${escHtml(p.bt)}</div>` : ''}
+          <div style="margin-top:4px;border-top:1px solid #1e293b;padding-top:3px"><a href="javascript:editRecord(${p.id})" style="color:#38bdf8;text-decoration:none">Sửa</a> | <a href="javascript:delRec(${p.id})" style="color:#f43f5e;text-decoration:none">Xóa</a></div>
+        </div>`).join('');
+      return `<div style="background:var(--panel);border:${isToday?'2px solid #2dd4bf':'1px solid var(--bd)'};border-radius:8px;padding:8px;min-height:240px">
+        <div style="text-align:center;font-weight:700;padding-bottom:6px;margin-bottom:8px;border-bottom:1px solid var(--bd);color:${isToday?'#2dd4bf':'var(--txt)'}">${names[i]} (${fmtVN(dStr).slice(0,5)})</div>
+        ${items || '<div style="text-align:center;color:var(--sub);font-size:12px;margin-top:30px">Trống</div>'}
+      </div>`;
+    }).join('') + `</div>`;
+  } else {
+    const list = getOnDate(baseDate);
+    box.innerHTML = `<table><thead><tr><th>Mã</th><th>Tên BN</th><th>Tiến Độ</th><th>Chẩn Đoán</th><th>Bài Tập</th><th>Thao Tác</th></tr></thead><tbody>` +
+      (list.map(p => `<tr><td>#${p.code}</td><td><b>${escHtml(p.ten)}</b></td><td><b style="color:#2dd4bf">${p.curDay}/${p.days}</b></td><td>${escHtml(p.cd)}</td><td>${escHtml(p.bt||'')}</td><td><button class="btn b-yel" onclick="editRecord(${p.id})">Sửa</button> <button class="btn b-red" onclick="delRec(${p.id})">Xóa</button></td></tr>`).join('') || '<tr><td colspan="6" style="text-align:center">Trống (Hoặc ngày nghỉ T7/CN)</td></tr>') + `</tbody></table>`;
+  }
+}
+function toMin(t) { if (!t) return 0; const [h, m] = t.split(':').map(Number); return h * 60 + m; }
+function toTime(tot) { return `${String(Math.floor(tot / 60) % 24).padStart(2, '0')}:${String(tot % 60).padStart(2, '0')}`; }
+function getTimeline(gio, hasTT2) {
+  const s1 = toMin(gio), e1 = s1 + 20;
+  if (!hasTT2) return { s1, e1, s2: 0, e2: 0, next: e1 + 1, t1: `${toTime(s1)}-${toTime(e1)}`, t2: '', nextStr: toTime(e1 + 1) };
+  const s2 = e1 + 5, e2 = s2 + 20;
+  return { s1, e1, s2, e2, next: e2 + 1, t1: `${toTime(s1)}-${toTime(e1)}`, t2: `${toTime(s2)}-${toTime(e2)}`, nextStr: toTime(e2 + 1) };
+}
+function isOverlap(a1, a2, b1, b2) { return a1 < b2 && b1 < a2; }
+
+function findScheduleConflicts(candidate, list) {
+  if (!candidate.gio) return [];
+  const cur = getTimeline(candidate.gio, !!(candidate.tt2 && candidate.tt2.trim()));
+  let warns = [];
+  list.filter(d => d.date === candidate.date && d.id !== candidate.id).forEach(d => {
+    const oldHasTT2 = !!(d.tt2 && d.tt2.trim());
+    const old = getTimeline(d.gio, oldHasTT2);
+    if (d.ktv && d.ktv === candidate.ktv && isOverlap(cur.s1, cur.next, old.s1, old.next)) {
+      warns.push(`⚠️ Trùng ${candidate.ktv} với ${d.ten} (${toTime(old.s1)}-${old.nextStr})`);
+    }
+    const cSlots = [];
+    if ((candidate.tt1 && candidate.tt1.trim()) || candidate.may1) cSlots.push({ m: (candidate.may1 || '').trim(), t: (candidate.tt1 || '').trim().toUpperCase(), s: cur.s1, e: cur.e1 });
+    if ((candidate.tt2 && candidate.tt2.trim()) || candidate.may2) cSlots.push({ m: (candidate.may2 || '').trim(), t: (candidate.tt2 || '').trim().toUpperCase(), s: cur.s2, e: cur.e2 });
+
+    const oSlots = [];
+    if ((d.tt1 && d.tt1.trim()) || d.may1) oSlots.push({ m: (d.may1 || '').trim(), t: (d.tt1 || '').trim().toUpperCase(), s: old.s1, e: old.e1 });
+    if ((d.tt2 && d.tt2.trim()) || d.may2) oSlots.push({ m: (d.may2 || '').trim(), t: (d.tt2 || '').trim().toUpperCase(), s: old.s2, e: old.e2 });
+
+    cSlots.forEach(cs => oSlots.forEach(os => {
+      if (isOverlap(cs.s, cs.e, os.s, os.e)) {
+        if (cs.m && os.m && cs.m === os.m) warns.push(`⚠️ Trùng máy ${cs.m} với ${d.ten} (${toTime(os.s)}-${toTime(os.e)})`);
+        if (cs.t && os.t && cs.t === os.t) warns.push(`⚠️ Trùng TT ${cs.t} với ${d.ten} (${toTime(os.s)}-${toTime(os.e)})`);
+      }
+    }));
+  });
+  return [...new Set(warns)];
+}
+function checkConflict() {
+  const candidate = {
+    id: Number(document.getElementById('edit-id').value || 0),
+    date: document.getElementById('filter-date').value,
+    gio: document.getElementById('dp-gio').value,
+    ktv: document.getElementById('dp-ktv').value,
+    tt1: document.getElementById('dp-tt1').value.trim().toUpperCase(),
+    may1: document.getElementById('dp-may1').value,
+    tt2: document.getElementById('dp-tt2').value.trim().toUpperCase(),
+    may2: document.getElementById('dp-may2').value
+  };
+  const box = document.getElementById('conflict-box');
+  const topBox = document.getElementById('top-conflict-banner');
+  const warns = findScheduleConflicts(candidate, appData.dispatches);
+  const html = warns.map(w => escHtml(w)).join('<br>');
+  box.style.display = warns.length ? 'block' : 'none';
+  box.innerHTML = html;
+  if (topBox) {
+    topBox.style.display = warns.length ? 'block' : 'none';
+    topBox.innerHTML = warns.length ? `🚨 CẢNH BÁO TRÙNG LỊCH:<br>${html}` : '';
+  }
+  return warns;
+}
+
+
+function autoFillFromRecord() {
+  const r = appData.records.find(x => x.ten === document.getElementById('dp-ten').value.trim().toUpperCase());
+  if (r) {
+    document.getElementById('dp-ns').value = r.tuoi || '';
+    document.getElementById('dp-icd').value = r.cd || '';
+    if (r.tt) {
+      const tts = r.tt.split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+      if (tts[0] && !document.getElementById('dp-tt1').value) document.getElementById('dp-tt1').value = tts[0];
+      if (tts[1] && !document.getElementById('dp-tt2').value) document.getElementById('dp-tt2').value = tts[1];
+    }
+    checkConflict();
+  }
+}
+function autoNextTime() {
+  if (document.getElementById('edit-id').value) return;
+  const list = appData.dispatches.filter(d => d.date === document.getElementById('filter-date').value && d.ktv === document.getElementById('dp-ktv').value);
+  if (list.length) document.getElementById('dp-gio').value = toTime(Math.max(...list.map(d => getTimeline(d.gio, !!(d.tt2 && d.tt2.trim())).next)));
+}
+function saveDispatch() {
+  const ten = document.getElementById('dp-ten').value.trim().toUpperCase(), gio = document.getElementById('dp-gio').value;
+  if (!ten || !gio) return alert('Nhập Tên BN và Giờ!');
+  const warns = checkConflict();
+  if (warns.length && !confirm('TRÙNG LỊCH:\n' + warns.join('\n') + '\nVẫn lưu?')) return;
+  const editId = document.getElementById('edit-id').value;
+  const obj = {
+    id: editId ? Number(editId) : Date.now(), date: document.getElementById('filter-date').value,
+    ca: document.getElementById('dp-ca').value, gio, ten, ns: document.getElementById('dp-ns').value.trim(),
+    icd: document.getElementById('dp-icd').value.trim().toUpperCase(), ktv: document.getElementById('dp-ktv').value,
+    tt1: document.getElementById('dp-tt1').value.trim().toUpperCase(), may1: document.getElementById('dp-may1').value,
+    tt2: document.getElementById('dp-tt2').value.trim().toUpperCase(), may2: document.getElementById('dp-may2').value
+  };
+  const timerInfo = `${obj.tt1 ? obj.tt1 + ' ' : ''}[${obj.may1}]${obj.tt2 ? ` + ${obj.tt2} [${obj.may2}]` : ''}`;
+  if (editId) {
+    const i = appData.dispatches.findIndex(x => x.id === obj.id);
+    if (i > -1) appData.dispatches[i] = obj;
+    const ti = appData.timers.findIndex(x => x.id === obj.id);
+    if (ti > -1) { appData.timers[ti].ten = obj.ten; appData.timers[ti].ktv = obj.ktv; appData.timers[ti].info = timerInfo; }
+  } else {
+    appData.dispatches.push(obj);
+    appData.timers.push({ id: obj.id, ten: obj.ten, ktv: obj.ktv, info: timerInfo, step: 0, rem: STEPS[0].sec, paused: false });
+  }
+  resetForm(); save(true); autoNextTime();
+}
+function editDispatch(id) {
+  const d = appData.dispatches.find(x => x.id === id); if (!d) return;
+  ['edit-id','dp-ca','dp-gio','dp-ten','dp-ns','dp-icd','dp-ktv','dp-tt1','dp-may1','dp-tt2','dp-may2'].forEach(k => {
+    const p = k.replace('dp-', '').replace('edit-id', 'id'); if (d[p] !== undefined) document.getElementById(k).value = d[p];
+  });
+  checkConflict();
+}
+function delDispatch(id) { if (confirm('Xóa ca này?')) { appData.dispatches = appData.dispatches.filter(x => x.id !== id); appData.timers = appData.timers.filter(x => x.id !== id); save(true); } }
+
+function resetForm() { ['edit-id', 'dp-ten', 'dp-ns', 'dp-icd', 'dp-tt1', 'dp-may1', 'dp-tt2', 'dp-may2'].forEach(id => document.getElementById(id).value = ''); document.getElementById('conflict-box').style.display = 'none'; }
+
+
+
+
+function renderMatrixAndCharts(list) {
+  const showCas = ['Ca 1', 'Ca 2', 'Ca 3', 'Ca 4', 'Ca 5'].filter(c => list.some(d => d.ca === c));
+  const cas = showCas.length ? showCas : ['Ca 1', 'Ca 2'];
+  let html = `<table><thead><tr><th style="width:60px">Ca</th>${appData.ktvs.map(k => `<th>${escHtml(k)}</th>`).join('')}</tr></thead><tbody>`;
+  cas.forEach(ca => {
+    html += `<tr><td style="font-weight:700;color:#f59e0b;text-align:center">${ca}</td>`;
+    appData.ktvs.forEach(ktv => {
+      html += `<td>` + list.filter(d => d.ca === ca && d.ktv === ktv).map(d => {
+        const hasTT2 = !!(d.tt2 && d.tt2.trim());
+        const sc = getTimeline(d.gio, hasTT2);
+        const dupList = findScheduleConflicts(d, list);
+        const dup = dupList.length > 0;
+        return `<div class="slot-item" style="${dup ? 'border-left:4px solid #ef4444;background:rgba(239,68,68,.12)' : ''}">
+          <b>${escHtml(d.ten)}</b> ${d.icd ? `(${escHtml(d.icd)})` : ''} ${dup ? `<span title="${escHtml(dupList.join(' | '))}" style="color:#ef4444;font-size:10px;font-weight:700;cursor:help">[TRÙNG]</span>` : ''}<br>
+          <span style="color:var(--sub);font-size:11px">TT1 (${sc.t1}): ${escHtml(d.tt1)} [${escHtml(d.may1)}]</span>
+          ${hasTT2 ? `<br><span style="color:var(--sub);font-size:11px">TT2 (${sc.t2}): ${escHtml(d.tt2)} [${escHtml(d.may2)}]</span>` : ''}
+          <br><span style="color:#38bdf8;font-size:11px">Nghỉ 1p → Nhận BN mới: <b>${sc.nextStr}</b></span>
+          <br><span style="font-size:11px"><a href="javascript:editDispatch(${d.id})" style="color:var(--acc)">Sửa</a> | <a href="javascript:delDispatch(${d.id})" style="color:#f43f5e">Xóa</a></span></div>`;
+      }).join('') + `</td>`;
+    });
+    html += `</tr>`;
+  });
+  document.getElementById('matrix-table').innerHTML = html + `</tbody></table>`;
+  const kStats = appData.ktvs.map(k => ({ name: k, c: list.filter(d => d.ktv === k).reduce((s, d) => s + 1 + ((d.tt2 && d.tt2.trim()) ? 1 : 0), 0) }));
+  document.getElementById('ktv-cards').innerHTML = kStats.map(k => `<div class="box" style="margin:0;padding:10px"><small style="color:var(--sub)">${escHtml(k.name)}</small><div style="font-size:17px;font-weight:700">${k.c} thủ thuật</div></div>`).join('');
+  const tot = kStats.reduce((s, x) => s + x.c, 0), cols = ['#14b8a6', '#f59e0b', '#3b82f6', '#ec4899', '#8b5cf6'];
+  if (!tot) document.getElementById('chart-ktv').innerHTML = '<small>Chưa có dữ liệu</small>';
+  else {
+    let acc = 0, stops = [], leg = [];
+    kStats.forEach((x, i) => {
+      if (!x.c) return;
+      const col = cols[i % cols.length], deg = (x.c / tot) * 360;
+      stops.push(`${col} ${acc}deg ${acc + deg}deg`); leg.push(`<div style="font-size:11px"><span style="color:${col}">■</span> ${escHtml(x.name)}: <b>${x.c}</b> (${Math.round(x.c/tot*100)}%)</div>`); acc += deg;
+    });
+    document.getElementById('chart-ktv').innerHTML = `<div style="display:flex;align-items:center;gap:14px"><div style="width:80px;height:80px;border-radius:50%;background:conic-gradient(${stops.join(',')})"></div><div>${leg.join('')}</div></div>`;
+  }
+
+  const allDayWarns = [...new Set(list.flatMap(d => findScheduleConflicts(d, list)))];
+  const topBox = document.getElementById('top-conflict-banner');
+  if (topBox && document.getElementById('conflict-box').style.display === 'none') {
+    topBox.style.display = allDayWarns.length ? 'block' : 'none';
+    topBox.innerHTML = allDayWarns.length ? `🚨 PHÁT HIỆN CA TRÙNG TRONG NGÀY:<br>${allDayWarns.map(w => escHtml(w)).join('<br>')}` : '';
+  }
+  const mStats = appData.mays.map(m => ({ name: m, c: list.filter(d => d.may1 === m || d.may2 === m).length }));
+
+
+  const maxM = Math.max(...mStats.map(x => x.c), 1);
+  document.getElementById('chart-may').innerHTML = mStats.map(m => `<div style="margin-bottom:5px;font-size:11px"><div style="display:flex;justify-content:space-between"><span>${escHtml(m.name)}</span><b>${m.c} lượt</b></div><div style="background:var(--bd);height:5px;border-radius:3px"><div style="background:#f59e0b;width:${Math.round(m.c/maxM*100)}%;height:100%"></div></div></div>`).join('');
+}
+setInterval(() => {
+  let chg = false;
+  appData.timers.forEach(t => {
+    if (!t.paused && t.rem > 0) { t.rem--; chg = true; if (t.rem === 0 && t.step < STEPS.length - 1) { t.step++; t.rem = STEPS[t.step].sec; } }
+  });
+  if (chg) { localStorage.setItem('phcn24_max', JSON.stringify(appData)); renderTimersAndTV(); }
+}, 1000);
+function ctrlTimer(id, act) {
+  const t = appData.timers.find(x => x.id === id); if (!t) return;
+  if (act === 'pause') t.paused = !t.paused;
+  if (act === 'next' && t.step < STEPS.length - 1) { t.step++; t.rem = STEPS[t.step].sec; t.paused = false; }
+  if (act === 'reset') { t.step = 0; t.rem = STEPS[0].sec; t.paused = false; }
+  if (act === 'done') appData.timers = appData.timers.filter(x => x.id !== id);
+  save();
+}
+function fmt(s) { return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+function openTV() { document.getElementById('tv-screen').style.display = 'flex'; renderTimersAndTV(); }
+function closeTV() { document.getElementById('tv-screen').style.display = 'none'; }
+function setTVMode(m) { tvMode = m; renderTimersAndTV(); }
+function zoomTV(d) { tvZoom = Math.min(1.6, Math.max(0.7, +(tvZoom + d).toFixed(1))); document.getElementById('tv-content').style.transform = `scale(${tvZoom})`; }
+function renderTimersAndTV() {
+  document.getElementById('tb-timers').innerHTML = appData.timers.map(t => {
+    const st = STEPS[t.step];
+    return `<tr><td><b>${escHtml(t.ten)}</b></td><td>${escHtml(t.ktv)}</td><td>${escHtml(t.info)}</td>
+    <td><span style="background:${st.col};color:#fff;padding:3px 8px;border-radius:10px;font-weight:700">${st.name}</span> <b>${fmt(t.rem)}</b></td>
+    <td><button class="btn b-gray" onclick="ctrlTimer(${t.id},'pause')">${t.paused?'Tiếp':'Dừng'}</button> <button class="btn b-blue" onclick="ctrlTimer(${t.id},'next')">Bước tiếp</button> <button class="btn b-red" onclick="ctrlTimer(${t.id},'done')">Xong</button></td></tr>`;
+  }).join('');
+  const box = document.getElementById('tv-content');
+  if (tvMode === 'timer') {
+    box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px">` + (appData.timers.map(t => {
+      const st = STEPS[t.step];
+      return `<div style="background:#1e293b;border:2px solid ${st.col};border-radius:10px;padding:14px">
+        <div style="display:flex;justify-content:space-between"><b>${escHtml(t.ten)}</b><span>${escHtml(t.ktv)}</span></div>
+        <div style="font-size:12px;color:#94a3b8;margin:6px 0">${escHtml(t.info)}</div>
+        <div style="background:${st.col};padding:8px;border-radius:6px;text-align:center;font-size:18px;font-weight:700">${st.name} - ${fmt(t.rem)}</div>
+        <div style="display:flex;gap:6px;margin-top:10px;justify-content:center">
+          <button class="btn b-gray" onclick="ctrlTimer(${t.id},'pause')">${t.paused?'▶ Chạy':'⏸ Dừng'}</button>
+          <button class="btn b-blue" onclick="ctrlTimer(${t.id},'next')">⏭ Tiếp</button>
+          <button class="btn b-org" onclick="ctrlTimer(${t.id},'reset')">🔄 Lại</button>
+          <button class="btn b-green" onclick="ctrlTimer(${t.id},'done')">✅ Nhận BN mới</button>
+        </div></div>`;
+    }).join('') || '<p>Không có ca tập nào đang chạy</p>') + `</div>`;
+  } else {
+    const wkDates = getWeekDates(document.getElementById('sched-date').value), names = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6'];
+    box.innerHTML = `<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:10px">` + wkDates.map((dStr, i) => {
+      const items = appData.records.map(r => { const idx = countWorkDays(r.start, dStr); return (idx >= 1 && idx <= r.days) ? `<div class="wk-card"><b>#${r.code} ${escHtml(r.ten)} (${idx}/${r.days})</b><div>${escHtml(r.cd)}</div></div>` : ''; }).join('');
+      return `<div style="background:#0f172a;border:1px solid #334155;border-radius:8px;padding:10px"><h4 style="margin:0 0 8px;color:#2dd4bf;text-align:center">${names[i]} (${fmtVN(dStr).slice(0,5)})</h4>${items || '<small style="color:#64748b">Trống</small>'}</div>`;
+    }).join('') + `</div>`;
+  }
+}
+function addCustomRevisit() {
+  const ten = document.getElementById('rv-ten').value.trim().toUpperCase(), ngay = document.getElementById('rv-ngay').value;
+  if (!ten || !ngay) return alert('Nhập Tên BN và Ngày tái khám!');
+  appData.customRevisits = appData.customRevisits || [];
+  appData.customRevisits.unshift({ id: Date.now(), ten, sdt: document.getElementById('rv-sdt').value.trim(), ngay, note: document.getElementById('rv-note').value.trim() });
+  ['rv-ten', 'rv-sdt', 'rv-ngay', 'rv-note'].forEach(id => document.getElementById(id).value = '');
+  save(true);
+}
+function delCustomRevisit(id) { appData.customRevisits = (appData.customRevisits || []).filter(x => x.id !== id); save(true); }
+
+function checkReminders() {
+  const today = toLocalISO(new Date()); let all = [];
+  appData.records.forEach(r => { if (r.revisit) all.push({ type: 'rec', id: r.id, ten: r.ten, sdt: r.sdt || '', ngay: r.revisit, note: r.cd }); });
+  (appData.customRevisits || []).forEach(c => { all.push({ type: 'cus', id: c.id, ten: c.ten, sdt: c.sdt || '', ngay: c.ngay, note: c.note }); });
+  all.sort((a, b) => a.ngay.localeCompare(b.ngay));
+  let warns = [], urgent = 0;
+  document.getElementById('tb-revisit-all').innerHTML = all.map(item => {
+    const diff = Math.ceil((parseLocal(item.ngay) - parseLocal(today)) / 86400000);
+    let st = `<span style="color:#16a34a;font-weight:700">Còn ${diff} ngày</span>`;
+    if (diff < 0) { st = `<span style="background:#be123c;color:#fff;padding:3px 7px;border-radius:6px;font-weight:700">🚨 TRỄ ${Math.abs(diff)} NGÀY</span>`; warns.push(`${item.ten} (Trễ ${Math.abs(diff)}d)`); urgent++; }
+    else if (diff === 0) { st = `<span style="background:#ea580c;color:#fff;padding:3px 7px;border-radius:6px;font-weight:700">⚠️ HÔM NAY</span>`; warns.push(`${item.ten} (Hôm nay)`); urgent++; }
+    else if (diff <= 2) { st = `<span style="background:#eab308;color:#000;padding:3px 7px;border-radius:6px;font-weight:700">⏳ Còn ${diff} ngày</span>`; warns.push(`${item.ten} (Còn ${diff}d)`); urgent++; }
+    const btn = item.type === 'rec' ? `<button class="btn b-yel" onclick="editRecord(${item.id})">Sửa ngày</button>` : `<button class="btn b-red" onclick="delCustomRevisit(${item.id})">Xóa</button>`;
+    return `<tr><td><b>${escHtml(item.ten)}</b><div style="font-size:11px;color:var(--sub)">${escHtml(item.note||'')}</div></td><td>${escHtml(item.sdt)}</td><td>${item.type==='rec'?'Hồ sơ BN':'Lịch riêng'}</td><td><b>${fmtVN(item.ngay)}</b></td><td>${st}</td><td>${btn}</td></tr>`;
+  }).join('') || '<tr><td colspan="6" style="text-align:center">Chưa có lịch tái khám</td></tr>';
+  document.getElementById('badge-revisit').innerText = urgent;
+  const bn = document.getElementById('remind-banner');
+  if (warns.length) { bn.style.display = 'block'; bn.innerHTML = `🚨 <b>CẢNH BÁO TÁI KHÁM (${urgent}):</b> ${escHtml(warns.join(' | '))}`; } else bn.style.display = 'none';
+}
+function addCfg(key, inpId) {
+  const v = document.getElementById(inpId).value.trim().replace(/\s+/g, ' '); if (!v) return;
+  appData[key].push(key === 'ktvs' || key === 'mays' ? v.toUpperCase() : v);
+  document.getElementById(inpId).value = ''; save(true);
+}
+function editCfg(key, idx) {
+  const nv = prompt('Chỉnh sửa nội dung:', appData[key][idx]);
+  if (nv && nv.trim()) {
+    const clean = nv.trim().replace(/\s+/g, ' ');
+    appData[key][idx] = (key === 'ktvs' || key === 'mays') ? clean.toUpperCase() : clean;
+    save(true);
+  }
+}
+function delCfg(key, idx) { if (confirm('Xóa mục này?')) { appData[key].splice(idx, 1); save(true); } }
+function pickTag(inpId, val) { const inp = document.getElementById(inpId); inp.value = inp.value ? inp.value + ', ' + val : val; }
+function switchTab(idx, btn) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  if (btn) btn.classList.add('active'); else document.querySelectorAll('.tab')[idx].classList.add('active');
+  document.getElementById('tab-' + idx).classList.add('active');
+}
+function exportDailyExcel() {
+  const dStr = document.getElementById('filter-date').value;
+  const list = appData.dispatches.filter(d => d.date === dStr);
+  if (!list.length) return alert('Ngày ' + fmtVN(dStr) + ' chưa có dữ liệu điều phối!');
+  let csv = '\uFEFFTên Bệnh Nhân,Năm Sinh,Chẩn Đoán ICD,Thủ Thuật\n';
+  list.forEach(d => {
+    const tt = (d.tt2 && d.tt2.trim()) ? `${d.tt1} (${d.may1}) + ${d.tt2} (${d.may2})` : `${d.tt1} (${d.may1})`;
+    csv += [d.ten, d.ns, d.icd, tt].map(v => `"${(v || '').replace(/"/g, '""')}"`).join(',') + '\n';
+  });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' })); a.download = `DanhSach_PHCN_${dStr}.csv`; a.click();
+}
+function renderAll() {
+  const dStr = document.getElementById('filter-date').value;
+  const list = appData.dispatches.filter(d => d.date === dStr);
+  const prevKtv = document.getElementById('dp-ktv').value;
+  const prevMay1 = document.getElementById('dp-may1').value;
+  const prevMay2 = document.getElementById('dp-may2').value;
+
+  document.getElementById('dp-ktv').innerHTML = appData.ktvs.map(k => `<option value="${escHtml(k)}">${escHtml(k)}</option>`).join('');
+  const mOpts = `<option value="">-- Không dùng máy --</option>` + appData.mays.map(m => `<option value="${escHtml(m)}">${escHtml(m)}</option>`).join('');
+  document.getElementById('dp-may1').innerHTML = mOpts;
+  document.getElementById('dp-may2').innerHTML = mOpts;
+
+
+  if (prevKtv && appData.ktvs.includes(prevKtv)) document.getElementById('dp-ktv').value = prevKtv;
+  if (prevMay1 && appData.mays.includes(prevMay1)) document.getElementById('dp-may1').value = prevMay1;
+  if (prevMay2 && appData.mays.includes(prevMay2)) document.getElementById('dp-may2').value = prevMay2;
+
+  document.getElementById('dl-patients').innerHTML = appData.records.map(r => `<option value="${escHtml(r.ten)}">`).join('');
+  document.getElementById('tags-tt').innerHTML = appData.tts.map(x => `<span class="chip" onclick="pickTag('hs-tt','${escJs(x)}')">+ ${escHtml(x)}</span>`).join('');
+  document.getElementById('tags-bt').innerHTML = appData.bts.map(x => { const n = x.name || x; return `<span class="chip" onclick="pickTag('hs-bt','${escJs(n)}')">+ ${escHtml(n)}</span>`; }).join('');
+  document.getElementById('tags-note').innerHTML = appData.notes.map(x => `<span class="chip" onclick="pickTag('hs-note','${escJs(x)}')">+ ${escHtml(x)}</span>`).join('');
+  ['tts', 'notes', 'ktvs', 'mays'].forEach(k => {
+    document.getElementById('cfg-' + k).innerHTML = appData[k].map((v, i) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--bd);font-size:12px"><span>${escHtml(v)}</span><div style="display:flex;gap:4px"><button class="btn b-yel" style="padding:2px 6px" onclick="editCfg('${k}',${i})">Sửa</button><button class="btn b-red" style="padding:2px 6px" onclick="delCfg('${k}',${i})">Xóa</button></div></div>`).join('');
+  });
+  renderBtDesigns(); renderMatrixAndCharts(list); renderSchedule(); renderRecords(); renderTimersAndTV(); checkReminders();
+}
+async function getKey(pass, salt) {
+  const km = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' }, km, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function exportSync() {
+  const pass = prompt('Đặt mật khẩu mã hóa tệp Sync:'); if (!pass) return;
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await getKey(pass, salt);
+  const enc = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(appData)));
+  const out = JSON.stringify({ s: [...salt], i: [...iv], c: [...new Uint8Array(enc)] });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([out])); a.download = 'PHCN24_Max.enc'; a.click();
+}
+async function importSync(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const pass = prompt('Nhập mật khẩu giải mã tệp Sync:'); if (!pass) return;
+  try {
+    const { s, i, c } = JSON.parse(await file.text());
+    const key = await getKey(pass, new Uint8Array(s));
+    const dec = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(i) }, key, new Uint8Array(c));
+    appData = JSON.parse(new TextDecoder().decode(dec)); save(true); alert('Khôi phục dữ liệu thành công!');
+  } catch { alert('Sai mật khẩu hoặc tệp lỗi!'); }
+}
+window.onload = () => {
+  const today = toLocalISO(new Date());
+  document.getElementById('filter-date').value = today;
+  document.getElementById('sched-date').value = today;
+  document.getElementById('hs-start').value = today;
+  calcRevisitPreview();
+  document.getElementById('btn-cloud').innerText = 'Cloud: ' + (appData.cloud ? 'Bật' : 'Tắt');
+  if (appData.bg) document.body.style.backgroundImage = `url(${appData.bg})`;
+  document.body.classList.toggle('dark', appData.dark);
+  if (sessionStorage.getItem('ok') !== '1') document.getElementById('pin-screen').style.display = 'flex';
+  renderAll();
+  if (appData.cloud && typeof google !== 'undefined' && google.script) cloudSync('pull', true);
+};
+</script>
+</body>
+</html>
